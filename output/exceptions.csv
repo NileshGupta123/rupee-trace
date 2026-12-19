@@ -1,0 +1,51 @@
+issue_type,order_id,payment_id,amount,explanation
+SETTLEMENT_NOT_IN_BANK,,setl_t7rhN3EfRde7,79720.43,"Razorpay settled Rs 79,720.43 on 2026-11-13 (transfer UTR231010945975) but no matching credit is in the bank statement."
+COD_REMITTANCE_OVERDUE,PG101225,,2548.30,"Order PG101225 was delivered 27 days ago and the courier has not remitted the Rs 2,548.30 cash on delivery (limit is 10 days)."
+DUPLICATE_PAYMENT,PG102291,8607803914,2427.30,"Customer was charged 2 times for order PG102291 (Rs 4,854.60 captured against a total of Rs 2,427.30) and the extra Rs 2,427.30 has not been refunded."
+DUPLICATE_PAYMENT,PG103813,pay_GGr4yY3pfPseKX,1917.60,"Customer was charged 2 times for order PG103813 (Rs 3,835.20 captured against a total of Rs 1,917.60) and the extra Rs 1,917.60 has not been refunded."
+COD_REMITTANCE_OVERDUE,PG103598,,1598.00,"Order PG103598 was delivered 26 days ago and the courier has not remitted the Rs 1,598.00 cash on delivery (limit is 10 days)."
+COD_REMITTANCE_OVERDUE,PG100388,,1499.00,"Order PG100388 was delivered 28 days ago and the courier has not remitted the Rs 1,499.00 cash on delivery (limit is 10 days)."
+PAID_BUT_PAYMENT_FAILED,PG102851,,1278.40,Order PG102851 is marked paid but every payment attempt for it failed.
+MISSING_SETTLEMENT,PG101424,pay_kSghNrLCKVs4S6,1199.00,"Razorpay captured Rs 1,199.00 on 2026-11-09 but it is in no settlement as of 2026-12-09, 30 days later."
+DUPLICATE_PAYMENT,PG101955,3800960584,1198.50,"Customer was charged 2 times for order PG101955 (Rs 2,397.00 captured against a total of Rs 1,198.50) and the extra Rs 1,198.50 has not been refunded."
+PAID_BUT_PAYMENT_FAILED,PG100439,,1198.50,Order PG100439 is marked paid but every payment attempt for it failed.
+REFUND_FAILED,PG104189,9639052986,1198.50,"Refund rfnd_sfGP2HF2pVsJ of Rs 1,198.50 failed, so the customer has not been paid. The store shows the order as refunded."
+MISSING_SETTLEMENT,PG104827,7100124334,1098.00,"Cashfree captured Rs 1,098.00 on 2026-11-27 but it is in no settlement as of 2026-12-09, 12 days later."
+PAYMENT_FOR_UNKNOWN_ORDER,PG953665,pay_5bvnNByBysqCRi,1098.00,"Razorpay captured Rs 1,098.00 for order PG953665, which does not exist in the store orders."
+MISSING_SETTLEMENT,PG100231,3889041823,1017.45,"Cashfree captured Rs 1,017.45 on 2026-11-09 but it is in no settlement as of 2026-12-09, 30 days later."
+COD_REMITTANCE_OVERDUE,PG102702,,958.40,Order PG102702 was delivered 19 days ago and the courier has not remitted the Rs 958.40 cash on delivery (limit is 10 days).
+MISSING_SETTLEMENT,PG100579,pay_hwnQYMeXcZJwxB,958.40,"Razorpay captured Rs 958.40 on 2026-11-25 but it is in no settlement as of 2026-12-09, 14 days later."
+PAYMENT_FOR_UNKNOWN_ORDER,PG940139,pay_NTQaxis3kcnGTm,899.00,"Razorpay captured Rs 899.00 for order PG940139, which does not exist in the store orders."
+MISSING_SETTLEMENT,PG103482,pay_ieYje6XD4pm9Cu,898.00,"Razorpay captured Rs 898.00 on 2026-11-27 but it is in no settlement as of 2026-12-09, 12 days later."
+COD_REMITTANCE_OVERDUE,PG104374,,878.40,Order PG104374 was delivered 22 days ago and the courier has not remitted the Rs 878.40 cash on delivery (limit is 10 days).
+PAID_BUT_PAYMENT_FAILED,PG101724,,809.10,Order PG101724 is marked paid but every payment attempt for it failed.
+MISSING_SETTLEMENT,PG104059,pay_2N2bhMrvtEzbr5,799.00,"Razorpay captured Rs 799.00 on 2026-11-02 but it is in no settlement as of 2026-12-09, 37 days later."
+DUPLICATE_PAYMENT,PG100986,6205587187,719.20,"Customer was charged 2 times for order PG100986 (Rs 1,438.40 captured against a total of Rs 719.20) and the extra Rs 719.20 has not been refunded."
+COD_REMITTANCE_OVERDUE,PG104273,,678.30,Order PG104273 was delivered 36 days ago and the courier has not remitted the Rs 678.30 cash on delivery (limit is 10 days).
+PAYMENT_FOR_UNKNOWN_ORDER,PG941819,pay_RMwLqHeGLRyMDq,649.00,"Razorpay captured Rs 649.00 for order PG941819, which does not exist in the store orders."
+PAYMENT_FOR_UNKNOWN_ORDER,PG986829,pay_Lr9HXVJYqVwKiR,649.00,"Razorpay captured Rs 649.00 for order PG986829, which does not exist in the store orders."
+COD_REMITTANCE_OVERDUE,PG104138,,559.20,Order PG104138 was delivered 18 days ago and the courier has not remitted the Rs 559.20 cash on delivery (limit is 10 days).
+MISSING_SETTLEMENT,PG101879,9131261832,549.00,"Cashfree captured Rs 549.00 on 2026-11-21 but it is in no settlement as of 2026-12-09, 18 days later."
+REFUND_FAILED,PG102478,pay_Fs9jQMFXLnCD7h,549.00,"Refund rfnd_fECDNc6adAdP of Rs 549.00 failed, so the customer has not been paid. The store shows the order as refunded."
+COD_REMITTANCE_OVERDUE,PG104322,,528.20,Order PG104322 was delivered 25 days ago and the courier has not remitted the Rs 528.20 cash on delivery (limit is 10 days).
+PAYMENT_FOR_UNKNOWN_ORDER,PG914441,pay_CXph9AFMvSvTKw,499.00,"Razorpay captured Rs 499.00 for order PG914441, which does not exist in the store orders."
+PAYMENT_FOR_UNKNOWN_ORDER,PG950081,pay_KsHhkpVJ2cyANK,499.00,"Razorpay captured Rs 499.00 for order PG950081, which does not exist in the store orders."
+COD_REMITTANCE_OVERDUE,PG100100,,498.00,Order PG100100 was delivered 29 days ago and the courier has not remitted the Rs 498.00 cash on delivery (limit is 10 days).
+REFUND_FAILED,PG104172,pay_axwTPCmaB5UKm8,498.00,"Refund rfnd_mwzgrjmE2YpT of Rs 498.00 failed, so the customer has not been paid. The store shows the order as refunded."
+PAID_BUT_PAYMENT_FAILED,PG102554,,460.75,Order PG102554 is marked paid but every payment attempt for it failed.
+REFUND_FAILED,PG101554,pay_hJPJ8Va7zSTgHC,448.20,"Refund rfnd_uXdzDbns9XWt of Rs 448.20 failed, so the customer has not been paid. The store shows the order as refunded."
+COD_REMITTANCE_OVERDUE,PG102113,,385.75,Order PG102113 was delivered 17 days ago and the courier has not remitted the Rs 385.75 cash on delivery (limit is 10 days).
+PAID_BUT_PAYMENT_FAILED,PG104737,,363.10,Order PG104737 is marked paid but every payment attempt for it failed.
+SETTLEMENT_BANK_AMOUNT_MISMATCH,,84124710,250.00,"The bank received Rs 23,383.04, which is less than the Rs 23,633.04 Cashfree settled in transfer UTR919520984634."
+COD_SHORT_REMITTANCE,PG101333,642491485961,150.00,"The courier collected Rs 1,348.50 for order PG101333 but remitted only Rs 1,198.50."
+COD_SHORT_REMITTANCE,PG102367,027679918244,100.00,The courier collected Rs 549.00 for order PG102367 but remitted only Rs 449.00.
+COD_SHORT_REMITTANCE,PG103199,832420095410,100.00,The courier collected Rs 799.00 for order PG103199 but remitted only Rs 699.00.
+COD_SHORT_REMITTANCE,PG103552,629772916169,100.00,The courier collected Rs 798.00 for order PG103552 but remitted only Rs 698.00.
+COD_SHORT_REMITTANCE,PG104372,716892321711,100.00,The courier collected Rs 899.00 for order PG104372 but remitted only Rs 799.00.
+CHARGEBACK_NOT_DEDUCTED,PG104493,pay_9QntuvFsL7ni6t,1347.75,"Dispute disp_aLQAB7RABV (lost, duplicate) for Rs 1,347.75 has not been deducted from any settlement. The dispute was opened after the latest settlement in the files, so the deduction is still to come."
+CHARGEBACK_NOT_DEDUCTED,PG104054,7527394528,1198.00,"Dispute disp_9Cj2LNWA97 (lost, credit_not_processed) for Rs 1,198.00 has not been deducted from any settlement. The dispute was opened after the latest settlement in the files, so the deduction is still to come."
+PAYMENT_AMOUNT_MISMATCH,PG100578,pay_wQ75QqRqp3UPEB,200.00,"The gateway captured Rs 518.20, which is less than the order total of Rs 718.20."
+PAYMENT_AMOUNT_MISMATCH,PG102267,pay_stp83vjUb24swy,200.00,"The gateway captured Rs 798.00, which is less than the order total of Rs 998.00."
+PAYMENT_AMOUNT_MISMATCH,PG104207,pay_9cLuWvzasfAPLe,150.00,"The gateway captured Rs 178.20, which is less than the order total of Rs 328.20."
+PAYMENT_AMOUNT_MISMATCH,PG100899,pay_XgMy97iRqejNAv,50.00,"The gateway captured Rs 1,094.95, which is less than the order total of Rs 1,144.95."
+PAYMENT_AMOUNT_MISMATCH,PG104690,4956225650,50.00,"The gateway captured Rs 698.50, which is less than the order total of Rs 748.50."
