@@ -1,30 +1,27 @@
-"""FastAPI entry point for RupeeTrace."""
+"""RupeeTrace web application."""
 
 from contextlib import asynccontextmanager
 
-from fastapi import Depends, FastAPI
-from sqlalchemy import text
-from sqlalchemy.orm import Session
+from fastapi import FastAPI
 
-from app.db import get_session, init_db
+from app.api import router as api_router
+from app.db import init_db
+from app.webhooks import router as webhook_router
 
 
 @asynccontextmanager
-async def lifespan(_app: FastAPI):
-    """Create tables on startup."""
+async def lifespan(app: FastAPI):
+    """Create the tables once when the server starts."""
     init_db()
     yield
 
 
-app = FastAPI(
-    title="RupeeTrace",
-    description="Traces every rupee: orders, gateways, settlements, COD and the bank.",
-    lifespan=lifespan,
-)
+app = FastAPI(title="RupeeTrace", version="0.1.0", lifespan=lifespan)
+app.include_router(webhook_router)
+app.include_router(api_router)
 
 
 @app.get("/health")
-def health(session: Session = Depends(get_session)) -> dict:
-    """Confirm the app and the database are reachable."""
-    session.execute(text("SELECT 1"))
-    return {"status": "ok", "app": "RupeeTrace"}
+def health():
+    """Liveness check for the host."""
+    return {"status": "ok"}
