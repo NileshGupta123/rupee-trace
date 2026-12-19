@@ -1,0 +1,379 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RupeeTrace</title>
+<style>
+:root {
+  --bg: #f6f5f1; --card: #ffffff; --ink: #1c1b18; --muted: #6b6a63; --line: #e4e2da;
+  --accent: #0f5f4f; --accent-ink: #ffffff;
+  --ok: #1d7a4d; --ok-bg: #e5f3ec;
+  --warn: #9a6200; --warn-bg: #fbf0d9;
+  --bad: #b3261e; --bad-bg: #fbe6e4;
+  --seg-settled: #1d7a4d; --seg-transit: #d9a21b; --seg-exc: #c9453b;
+  --shadow: 0 1px 2px rgba(0,0,0,.05);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #14150f; --card: #1d1e17; --ink: #efeee6; --muted: #a2a193; --line: #32332a;
+    --accent: #4cc2a6; --accent-ink: #08201a;
+    --ok: #5cd098; --ok-bg: #173226; --warn: #e8b64d; --warn-bg: #3a2d10;
+    --bad: #ff8c82; --bad-bg: #3d1a17;
+    --seg-settled: #3aa876; --seg-transit: #d9a21b; --seg-exc: #d9574c;
+    --shadow: none;
+  }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--ink);
+  font: 15px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+.wrap { max-width: 1120px; margin: 0 auto; padding: 0 16px 64px; }
+header { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between;
+  padding: 20px 0 12px; }
+.brand { font-size: 20px; font-weight: 700; letter-spacing: -.01em; }
+.brand span { color: var(--accent); }
+.tools { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+select, input[type=text], input[type=password], input[type=search] {
+  font: inherit; color: var(--ink); background: var(--card); border: 1px solid var(--line);
+  border-radius: 8px; padding: 7px 10px; }
+button, .btn { font: inherit; cursor: pointer; border-radius: 8px; padding: 7px 14px; border: 1px solid var(--line);
+  background: var(--card); color: var(--ink); text-decoration: none; display: inline-block; }
+button.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); font-weight: 600; }
+button:disabled { opacity: .5; cursor: default; }
+button:focus-visible, select:focus-visible, input:focus-visible, .btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.banner { border-radius: 12px; padding: 14px 18px; margin: 8px 0 16px; display: flex; gap: 12px; align-items: baseline; flex-wrap: wrap; }
+.banner.ok { background: var(--ok-bg); color: var(--ok); }
+.banner.bad { background: var(--bad-bg); color: var(--bad); }
+.banner strong { font-size: 17px; }
+.banner small { color: inherit; opacity: .85; }
+.card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 18px; margin-bottom: 16px; box-shadow: var(--shadow); }
+h2 { margin: 0 0 4px; font-size: 16px; }
+.sub { color: var(--muted); font-size: 13px; margin: 0 0 14px; }
+.tabs { display: inline-flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; margin-bottom: 14px; }
+.tabs button { border: 0; border-radius: 0; background: transparent; padding: 6px 14px; }
+.tabs button[aria-pressed=true] { background: var(--accent); color: var(--accent-ink); }
+.tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 12px; margin-bottom: 16px; }
+.tile { border: 1px solid var(--line); border-radius: 12px; padding: 14px; }
+.tile .label { color: var(--muted); font-size: 13px; }
+.tile .value { font-size: 22px; font-weight: 700; font-variant-numeric: tabular-nums; letter-spacing: -.01em; }
+.tile .hint { color: var(--muted); font-size: 12.5px; }
+.tile.settled { border-left: 4px solid var(--seg-settled); }
+.tile.transit { border-left: 4px solid var(--seg-transit); }
+.tile.exc { border-left: 4px solid var(--seg-exc); }
+.bar { display: flex; height: 16px; border-radius: 8px; overflow: hidden; background: var(--line); }
+.bar i { display: block; height: 100%; }
+.legend { display: flex; flex-wrap: wrap; gap: 14px; margin-top: 8px; color: var(--muted); font-size: 13px; }
+.dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 6px; }
+table { width: 100%; border-collapse: collapse; }
+th, td { text-align: left; padding: 9px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { font-size: 12px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); font-weight: 600; }
+td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+tr.click { cursor: pointer; }
+tr.click:hover td { background: color-mix(in srgb, var(--accent) 7%, transparent); }
+tr.sel td { background: color-mix(in srgb, var(--accent) 14%, transparent); }
+.pill { display: inline-block; padding: 1px 9px; border-radius: 999px; font-size: 12px; font-weight: 600; }
+.pill.HIGH { background: var(--bad-bg); color: var(--bad); }
+.pill.MEDIUM { background: var(--warn-bg); color: var(--warn); }
+.pill.LOW { background: var(--ok-bg); color: var(--ok); }
+code { font: 12.5px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+.filters { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; align-items: center; }
+.filters input[type=search] { flex: 1 1 220px; }
+.scroll { overflow-x: auto; }
+.bridge td { padding: 7px 10px; }
+.bridge .total td { font-weight: 700; border-top: 2px solid var(--ink); }
+.cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 16px; }
+.note { color: var(--muted); font-size: 13.5px; margin: 6px 0; }
+.empty { text-align: center; padding: 56px 16px; color: var(--muted); }
+dialog { border: 1px solid var(--line); border-radius: 14px; background: var(--card); color: var(--ink); max-width: 560px; width: calc(100% - 32px); padding: 22px; }
+dialog::backdrop { background: rgba(0,0,0,.45); }
+.row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin: 10px 0; }
+.err { color: var(--bad); font-size: 14px; }
+.foot { color: var(--muted); font-size: 12.5px; margin-top: 24px; }
+.sr { position: absolute; left: -9999px; }
+@media (max-width: 640px) { .tile .value { font-size: 19px; } th:nth-child(4), td:nth-child(4) { min-width: 220px; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="brand">Rupee<span>Trace</span></div>
+    <div class="tools">
+      <label class="sr" for="period">Month</label>
+      <select id="period"></select>
+      <button id="rerun" title="Run all checks again on the data already loaded">Re-run checks</button>
+      <a class="btn" id="csv" href="#">Download exceptions.csv</a>
+      <button class="primary" id="openUpload">Upload month</button>
+    </div>
+  </header>
+
+  <div id="app"></div>
+  <p class="foot" id="foot"></p>
+</div>
+
+<dialog id="uploadDialog">
+  <h2>Upload a month</h2>
+  <p class="sub">Choose the gateway, store, refund, chargeback, COD and bank CSV files, plus the webhook .jsonl file if you have it. File types are detected from their columns, so names do not matter.</p>
+  <div class="row"><label for="upPeriod">Month</label>
+    <input type="text" id="upPeriod" placeholder="2026-11" size="8" pattern="\d{4}-\d{2}"></div>
+  <div class="row"><input type="file" id="upFiles" multiple accept=".csv,.jsonl"></div>
+  <div class="row"><label for="token">Admin token</label>
+    <input type="password" id="token" placeholder="only if the server requires one" autocomplete="off"></div>
+  <div id="upResult"></div>
+  <div class="row" style="justify-content:flex-end">
+    <button id="upClose">Close</button>
+    <button class="primary" id="upGo">Upload and check</button>
+  </div>
+</dialog>
+
+<script>
+"use strict";
+const $ = (s) => document.querySelector(s);
+const inr = (p) => (p / 100).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const rs = (p) => "\u20B9" + inr(p);
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const nice = (t) => t.toLowerCase().replace(/_/g, " ").replace(/^./, (c) => c.toUpperCase()).replace(/\bcod\b/gi, "COD");
+
+const state = { period: "", summary: null, exceptions: [], channel: "total", type: "", priority: "", q: "" };
+
+async function api(path, options) {
+  const res = await fetch(path, options);
+  if (!res.ok) {
+    let detail = res.statusText;
+    try { detail = (await res.json()).detail || detail; } catch (e) {}
+    throw new Error(detail);
+  }
+  return res;
+}
+const getJson = async (path) => (await api(path)).json();
+
+function adminHeaders() {
+  const t = $("#token").value.trim();
+  return t ? { "X-Admin-Token": t } : {};
+}
+
+async function init() {
+  let periods = [];
+  try { periods = (await getJson("/api/periods")).periods; } catch (e) { /* shown below */ }
+  const select = $("#period");
+  select.innerHTML = periods.map((p) => `<option value="${esc(p.period)}">${esc(p.period)}</option>`).join("");
+  if (!periods.length) { showEmpty(); loadFoot(); return; }
+  state.period = periods[periods.length - 1].period;
+  select.value = state.period;
+  await loadPeriod();
+}
+
+function showEmpty() {
+  $("#app").innerHTML = `<div class="card empty"><h2>No month loaded yet</h2>
+    <p>Upload the CSV files for a month and RupeeTrace will check every order against payments, settlements and the bank.</p>
+    <button class="primary" onclick="openUpload()">Upload month</button></div>`;
+  $("#csv").style.display = "none";
+  $("#rerun").disabled = true;
+}
+
+async function loadPeriod() {
+  $("#csv").style.display = "";
+  $("#rerun").disabled = false;
+  $("#csv").href = `/api/periods/${state.period}/exceptions.csv`;
+  $("#app").innerHTML = `<div class="card empty">Checking ${esc(state.period)}\u2026</div>`;
+  try {
+    const [summary, list] = await Promise.all([
+      getJson(`/api/periods/${state.period}/summary`),
+      getJson(`/api/periods/${state.period}/exceptions`),
+    ]);
+    state.summary = summary;
+    state.exceptions = list.exceptions;
+    render();
+  } catch (e) {
+    $("#app").innerHTML = `<div class="card empty err">Could not load ${esc(state.period)}: ${esc(e.message)}</div>`;
+  }
+  loadFoot();
+}
+
+async function loadFoot() {
+  try {
+    const s = (await getJson("/api/webhooks/stats")).events_by_outcome;
+    const parts = Object.entries(s).map(([k, v]) => `${v.toLocaleString("en-IN")} ${k}`);
+    $("#foot").textContent = parts.length
+      ? `Webhook events received: ${parts.join(", ")}. Webhooks are treated as hints, never as proof that money arrived.`
+      : "No webhook events received yet. Webhooks are treated as hints, never as proof that money arrived.";
+  } catch (e) { $("#foot").textContent = ""; }
+}
+
+function render() {
+  const s = state.summary;
+  const t = s.tieout[state.channel];
+  const all = s.tieout.total;
+  const balanced = s.tieout.balanced;
+  const banner = balanced
+    ? `<div class="banner ok"><strong>Every rupee is accounted for.</strong>
+        <small>Orders expected ${rs(all.expected)} = settled ${rs(all.settled)} + in transit ${rs(all.in_transit)} + exceptions ${rs(all.shortfall)}</small></div>`
+    : `<div class="banner bad"><strong>${rs(s.tieout.unexplained_paise)} is unexplained.</strong>
+        <small>The totals do not tie out. Check the exceptions below.</small></div>`;
+
+  const pct = (v) => (t.expected ? Math.max(0, (v / t.expected) * 100) : 0);
+  const excPct = t.shortfall > 0 ? Math.max(pct(t.shortfall), 0.8) : 0;
+  const bar = `<div class="bar" role="img" aria-label="Share of expected money that is settled, in transit and in exceptions">
+      <i style="width:${pct(t.settled)}%;background:var(--seg-settled)"></i>
+      <i style="width:${pct(t.in_transit)}%;background:var(--seg-transit)"></i>
+      <i style="width:${excPct}%;background:var(--seg-exc)"></i></div>
+    <div class="legend">
+      <span><i class="dot" style="background:var(--seg-settled)"></i>Settled ${pct(t.settled).toFixed(1)}%</span>
+      <span><i class="dot" style="background:var(--seg-transit)"></i>In transit ${pct(t.in_transit).toFixed(1)}%</span>
+      <span><i class="dot" style="background:var(--seg-exc)"></i>Exceptions ${pct(t.shortfall).toFixed(1)}%</span></div>`;
+
+  const channels = [["total", "All orders"], ["prepaid", "Prepaid"], ["cod", "Cash on delivery"]];
+  const tabs = channels.map(([k, label]) =>
+    `<button data-channel="${k}" aria-pressed="${state.channel === k}">${label}</button>`).join("");
+
+  const tiles = `<div class="tiles">
+    <div class="tile"><div class="label">Expected from orders</div><div class="value">${rs(t.expected)}</div>
+      <div class="hint">What customers owe for paid and delivered orders</div></div>
+    <div class="tile settled"><div class="label">Settled</div><div class="value">${rs(t.settled)}</div>
+      <div class="hint">Gateway paid out, or courier remitted, with evidence</div></div>
+    <div class="tile transit"><div class="label">In transit</div><div class="value">${rs(t.in_transit)}</div>
+      <div class="hint">${state.channel === "prepaid" ? "Within the normal settlement time" : `${s.in_transit.cod.count} COD orders still inside the remittance limit`}</div></div>
+    <div class="tile exc"><div class="label">Needs attention</div><div class="value">${rs(t.shortfall)}</div>
+      <div class="hint">Money tied to exceptions</div></div></div>`;
+
+  const b = s.tieout.cash_bridge;
+  const bridge = `<table class="bridge"><tbody>
+    <tr><td>Gross payments captured</td><td class="num">${rs(b.gross_payments)}</td></tr>
+    <tr><td>\u2212 Gateway fees and GST</td><td class="num">${rs(b.fees_and_gst)}</td></tr>
+    <tr><td>\u2212 Refunds deducted</td><td class="num">${rs(b.refunds_deducted)}</td></tr>
+    <tr><td>\u2212 Chargebacks deducted</td><td class="num">${rs(b.chargebacks_deducted)}</td></tr>
+    <tr class="total"><td>= Net settled by gateways</td><td class="num">${rs(b.settled_net)}</td></tr>
+    <tr><td>Bank credits found</td><td class="num">${rs(b.credited)}</td></tr>
+    <tr><td>Payouts in transit to bank</td><td class="num">${rs(b.in_transit)}</td></tr>
+    <tr><td>Payouts with a bank exception</td><td class="num">${rs(b.exceptions)}</td></tr>
+    <tr class="total"><td>Bank check ${b.balanced ? "balances" : "does NOT balance"}</td><td class="num">${b.balanced ? "\u2713" : "\u2717"}</td></tr>
+  </tbody></table>`;
+
+  const types = s.by_type.map((r) => `<tr class="click ${state.type === r.issue_type ? "sel" : ""}" data-type="${esc(r.issue_type)}" tabindex="0">
+      <td><span class="pill ${esc(r.priority)}">${esc(r.priority)}</span></td>
+      <td>${esc(nice(r.issue_type))}</td><td class="num">${r.count}</td><td class="num">${rs(r.amount_paise)}</td></tr>`).join("");
+
+  const resolved = s.resolved.length
+    ? `<table><tbody>${s.resolved.map((r) => `<tr><td><code>${esc(r.order_id)}</code></td>
+        <td class="num">${rs(r.amount_paise)}</td><td>${esc(r.note)}</td></tr>`).join("")}</tbody></table>`
+    : `<p class="note">Nothing was set aside.</p>`;
+  const notes = s.notes.map((n) => `<p class="note">\u2022 ${esc(n)}</p>`).join("");
+
+  $("#app").innerHTML = `${banner}
+    <div class="card"><h2>Where the money is \u2014 ${esc(s.period)}</h2>
+      <p class="sub">Data reaches ${esc(s.data_reaches)}. Received means a gateway settlement line and a matching bank credit, not a webhook.</p>
+      <div class="tabs" role="group" aria-label="Channel">${tabs}</div>${tiles}${bar}</div>
+    <div class="cols">
+      <div class="card"><h2>Exceptions by type</h2>
+        <p class="sub">Click a row to filter the list below.</p>
+        <div class="scroll"><table><thead><tr><th>Priority</th><th>Issue</th><th class="num">Count</th><th class="num">Amount</th></tr></thead>
+        <tbody>${types}</tbody></table></div></div>
+      <div class="card"><h2>Gateway cash versus bank</h2>
+        <p class="sub">Gross payments down to what should reach the bank.</p>${bridge}</div>
+    </div>
+    <div class="card"><h2>All exceptions</h2>
+      <div class="filters">
+        <input type="search" id="q" placeholder="Search order, payment or words in the explanation" value="${esc(state.q)}" aria-label="Search exceptions">
+        <select id="fPriority" aria-label="Priority"><option value="">All priorities</option>
+          ${["HIGH", "MEDIUM", "LOW"].map((p) => `<option ${state.priority === p ? "selected" : ""}>${p}</option>`).join("")}</select>
+        <select id="fType" aria-label="Issue type"><option value="">All issue types</option>
+          ${s.by_type.map((r) => `<option value="${esc(r.issue_type)}" ${state.type === r.issue_type ? "selected" : ""}>${esc(nice(r.issue_type))}</option>`).join("")}</select>
+        <button id="clear">Clear</button>
+      </div>
+      <div class="scroll" id="list"></div></div>
+    <div class="cols">
+      <div class="card"><h2>Looked wrong, already explained</h2>
+        <p class="sub">Kept out of exceptions.csv because the money is already sorted out.</p>${resolved}</div>
+      <div class="card"><h2>Notes on this month</h2>${notes || '<p class="note">No notes.</p>'}</div>
+    </div>`;
+  renderList();
+}
+
+function renderList() {
+  const q = state.q.trim().toLowerCase();
+  const rows = state.exceptions.filter((e) =>
+    (!state.type || e.issue_type === state.type) &&
+    (!state.priority || e.priority === state.priority) &&
+    (!q || `${e.order_id} ${e.payment_id} ${e.explanation} ${e.issue_type}`.toLowerCase().includes(q)));
+  const total = rows.reduce((a, e) => a + e.amount_paise, 0);
+  $("#list").innerHTML = `<p class="note">${rows.length} of ${state.exceptions.length} exceptions, ${rs(total)} in total</p>
+    <table><thead><tr><th>Priority</th><th>Issue</th><th>Order / payment</th><th>What happened</th><th class="num">Amount</th></tr></thead><tbody>
+    ${rows.map((e) => `<tr><td><span class="pill ${esc(e.priority)}">${esc(e.priority)}</span></td>
+      <td>${esc(nice(e.issue_type))}</td>
+      <td>${e.order_id ? `<code>${esc(e.order_id)}</code>` : ""}${e.order_id && e.payment_id ? "<br>" : ""}${e.payment_id ? `<code>${esc(e.payment_id)}</code>` : ""}</td>
+      <td>${esc(e.explanation)}</td><td class="num">${rs(e.amount_paise)}</td></tr>`).join("") ||
+      '<tr><td colspan="5" class="note">No exceptions match.</td></tr>'}</tbody></table>`;
+}
+
+document.addEventListener("click", (ev) => {
+  const ch = ev.target.closest("[data-channel]");
+  if (ch) { state.channel = ch.dataset.channel; render(); return; }
+  const row = ev.target.closest("tr[data-type]");
+  if (row) { state.type = state.type === row.dataset.type ? "" : row.dataset.type; render(); return; }
+  if (ev.target.id === "clear") { state.type = ""; state.priority = ""; state.q = ""; render(); }
+});
+document.addEventListener("keydown", (ev) => {
+  if (ev.key === "Enter" && ev.target.matches("tr[data-type]")) ev.target.click();
+});
+document.addEventListener("input", (ev) => {
+  if (ev.target.id === "q") { state.q = ev.target.value; renderList(); }
+});
+document.addEventListener("change", (ev) => {
+  if (ev.target.id === "fPriority") { state.priority = ev.target.value; render(); }
+  if (ev.target.id === "fType") { state.type = ev.target.value; render(); }
+});
+
+$("#period").addEventListener("change", (ev) => { state.period = ev.target.value; state.type = ""; loadPeriod(); });
+
+$("#rerun").addEventListener("click", async () => {
+  $("#rerun").disabled = true;
+  try {
+    await api(`/api/periods/${state.period}/reconcile`, { method: "POST", headers: adminHeaders() });
+    await loadPeriod();
+  } catch (e) {
+    alert("Could not re-run: " + e.message + (/token/i.test(e.message) ? "\nOpen Upload month and enter the admin token first." : ""));
+  }
+  $("#rerun").disabled = false;
+});
+
+function openUpload() {
+  $("#upPeriod").value = state.period || "";
+  $("#upResult").innerHTML = "";
+  $("#token").value = sessionStorage.getItem("adminToken") || "";
+  $("#uploadDialog").showModal();
+}
+$("#openUpload").addEventListener("click", openUpload);
+$("#upClose").addEventListener("click", () => $("#uploadDialog").close());
+
+$("#upGo").addEventListener("click", async () => {
+  const files = $("#upFiles").files;
+  const period = $("#upPeriod").value.trim();
+  const out = $("#upResult");
+  if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(period)) { out.innerHTML = '<p class="err">Month must look like 2026-11.</p>'; return; }
+  if (!files.length) { out.innerHTML = '<p class="err">Choose at least one file.</p>'; return; }
+  try { sessionStorage.setItem("adminToken", $("#token").value.trim()); } catch (e) {}
+  const form = new FormData();
+  for (const f of files) form.append("files", f);
+  form.append("run", "true");
+  $("#upGo").disabled = true;
+  out.innerHTML = '<p class="note">Uploading and checking\u2026</p>';
+  try {
+    const res = await (await api(`/api/periods/${period}/upload`, { method: "POST", body: form, headers: adminHeaders() })).json();
+    out.innerHTML = `<table><tbody>${res.files.map((f) => `<tr><td>${esc(f.file)}</td><td>${esc(nice(f.kind))}</td>
+      <td class="num">${f.rows_loaded ?? 0} / ${f.rows_read ?? 0}</td>
+      <td>${(f.problems || []).slice(0, 2).map(esc).join("<br>")}</td></tr>`).join("")}</tbody></table>
+      <p class="note">${res.exception_count != null ? `${res.exception_count} exceptions found.` : "Files loaded. Orders are needed before the checks can run."}</p>`;
+    const periods = (await getJson("/api/periods")).periods;
+    $("#period").innerHTML = periods.map((p) => `<option value="${esc(p.period)}">${esc(p.period)}</option>`).join("");
+    if (periods.some((p) => p.period === period)) {
+      state.period = period; $("#period").value = period; state.type = ""; await loadPeriod();
+    }
+  } catch (e) {
+    out.innerHTML = `<p class="err">${esc(e.message)}</p>`;
+  }
+  $("#upGo").disabled = false;
+});
+
+init();
+</script>
+</body>
+</html>

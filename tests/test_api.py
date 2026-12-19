@@ -199,3 +199,10 @@ def test_admin_token_protects_changes_only(env, monkeypatch):
     ok = client.post("/api/periods/2026-11/upload", files=files, headers={"X-Admin-Token": "letmein"})
     assert ok.status_code == 200
     assert client.get("/api/periods").status_code == 200
+
+
+def test_dashboard_page_is_served(env):
+    client, _ = env
+    page = client.get("/")
+    assert page.status_code == 200
+    assert "RupeeTrace" in page.text and "text/html" in page.headers["content-type"]
