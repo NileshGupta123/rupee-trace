@@ -1,0 +1,11 @@
+fastapi
+uvicorn[standard]
+sqlalchemy>=2.0
+psycopg[binary]
+pandas
+python-dotenv
+python-multipart
+jinja2
+httpx
+groq
+pytest
