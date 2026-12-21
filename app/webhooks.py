@@ -112,4 +112,8 @@ def webhook_stats(session: Session = Depends(get_session)):
     rows = session.execute(
         select(m.WebhookEvent.outcome, func.count()).group_by(m.WebhookEvent.outcome)
     ).all()
-    return {"events_by_outcome": {outcome: count for outcome, count in rows}}
+    return {
+        "events_by_outcome": {outcome: count for outcome, count in rows},
+        # Diagnostic only: the length of the configured secret, never the secret itself.
+        "webhook_secret_length": len(settings.webhook_secret),
+    }
