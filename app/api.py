@@ -15,6 +15,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app import models as m
+from app import alerts
 from app.db import get_session
 from app.ingest import IngestError, load_file
 from app.reconcile import CSV_COLUMNS, PRIORITY_RANK, reconcile, rupees_text, save_issues
@@ -78,6 +79,21 @@ def build_summary(session: Session, period: str) -> dict:
     }
 
 
+def run_and_alert(session: Session, period: str) -> tuple:
+    """Run the checks, store the exceptions and alert on anything new."""
+    previous = {
+        (r.issue_type, r.order_id, r.payment_id)
+        for r in session.execute(
+            select(m.ExceptionRecord).where(m.ExceptionRecord.period == period)
+        ).scalars()
+    }
+    summary = build_summary(session, period)
+    result = summary["_result"]
+    save_issues(session, result)
+    status = alerts.alert_for_run(period, result.issues, previous, summary["tieout"]["balanced"])
+    return summary, status
+
+
 @router.get("/periods")
 def list_periods(session: Session = Depends(get_session)):
     """Months that have data loaded."""
@@ -131,10 +147,10 @@ async def upload_files(
 
     response: dict = {"period": period, "files": loaded}
     if run and _has_orders(session, period):
-        summary = build_summary(session, period)
-        save_issues(session, summary["_result"])
+        summary, alert_status = run_and_alert(session, period)
         response["exception_count"] = summary["exception_count"]
         response["balanced"] = summary["tieout"]["balanced"]
+        response["alert"] = alert_status
     return response
 
 
@@ -144,10 +160,16 @@ def run_reconcile(period: str, session: Session = Depends(get_session)):
     check_period(period)
     if not _has_orders(session, period):
         raise HTTPException(status_code=404, detail=f"No orders loaded for {period}.")
-    summary = build_summary(session, period)
-    save_issues(session, summary["_result"])
+    summary, alert_status = run_and_alert(session, period)
     summary.pop("_result")
+    summary["alert"] = alert_status
     return summary
+
+
+@router.post("/alerts/test", dependencies=[Depends(require_admin)])
+def test_alert():
+    """Send one test message so the Telegram connection can be checked."""
+    return {"alert": alerts.send_test_message()}
 
 
 @router.get("/periods/{period}/summary")
