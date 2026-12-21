@@ -2,6 +2,8 @@
 
 Track 02: Payment reconciliation. This file is written for the reviewer and for me: what I understood, what I decided and why, what went wrong, and what is still weak.
 
+Live app: <https://rupee-trace.onrender.com> · Repository: <https://github.com/NileshGupta123/rupee-trace>
+
 ## 1. The problem as I understood it
 
 Finance has to prove three things: every order was paid, every rupee reached the bank, and every refund reached the customer. Today that is a spreadsheet at month end, so problems surface weeks late or never.
@@ -28,9 +30,12 @@ flowchart LR
     T --> UI[Dashboard]
     E --> UI
     E --> C[exceptions.csv]
+    E --> A[Alerts]
+    DB --> Q[Ask the Ledger]
+    Q --> UI
 ```
 
-Stack: FastAPI, SQLAlchemy 2.0, Postgres in production and SQLite locally, pandas for reading files, pytest. One static dashboard page that reads the JSON API.
+Stack: FastAPI, SQLAlchemy 2.0, Postgres (Neon) in production and SQLite locally, pandas for reading files, pytest, httpx for the outgoing calls. One static dashboard page that reads the JSON API. Hosted on Render.
 
 ## 3. Key decisions
 
@@ -54,6 +59,10 @@ Stack: FastAPI, SQLAlchemy 2.0, Postgres in production and SQLite locally, panda
 
 **The tie-out has a safety net.** If the three buckets do not add up to the expected amount, the gap is reported as `UNEXPLAINED_SHORTFALL`. On November it is ₹0.00, and a test would fail if a rule started to leak money.
 
+**Alerts only when there is something new.** The first run of a month sends one summary. After that only new high-priority exceptions are announced, so people do not learn to ignore the channel. A failing channel never breaks reconciliation. I chose ntfy.sh (no account) and kept Telegram as a second channel.
+
+**Ask the Ledger keeps the model away from the money.** A language model is good at understanding a question and bad at arithmetic it cannot check. So the model only picks one of 9 fixed read-only checks and fills the arguments. Code runs the check, computes every number and writes the sentence. The arguments are validated against allow-lists, and an unknown or missing choice is a refusal. If the model fails or has no key, a keyword router answers instead. The reply always shows which check ran and who chose it. This is the one place a model is used, and it cannot change a figure.
+
 ## 4. Cases found beyond the brief
 
 - **The UTC boundary.** The Razorpay export is the calendar month in UTC, so 22 payments from the first hours of 1 November IST are missing from it. A naive system flags 22 orders as "paid without a payment record". The webhook feed contains those payments, so they are linked to their orders and noted, not flagged. A test pins the difference (22 false alarms without the webhooks, none with them).
@@ -65,39 +74,55 @@ Stack: FastAPI, SQLAlchemy 2.0, Postgres in production and SQLite locally, panda
 - **Settlement carry-over.** Settlement lines in the first days of the month that belong to payments from the previous month are set aside as carry-over, not flagged as unknown.
 - **Short and late COD remittances**, which are different problems: late means the courier is sitting on the cash, short means the courier sent less than it collected.
 
-## 5. Where the AI got it wrong
+## 5. Deployment
 
-I built this with Claude. These are things that were wrong and were caught by running the code, not by reading it:
+Render (free web service) with a Neon Postgres database. Secrets (`DATABASE_URL`, `WEBHOOK_SECRET`, `ADMIN_TOKEN`, the Groq key and the ntfy topic) are environment variables on Render and in a git-ignored `.env` locally. Nothing secret is in the repository.
+
+After deploying I ran the supplied emitter against the live URL and loaded the full November month through the dashboard. The live result matches the local one: 50 exceptions, tie-out balanced, ₹0.00 unexplained.
+
+## 6. Where the AI got it wrong, and what I found myself
+
+I built this with Claude. These problems were caught by running the code and the live service, not by reading the code:
 
 - **A wrong key in the summary printer.** The command-line summary read the tie-out balance from the wrong place in the result and crashed with `KeyError: 'balanced'` on the first full run.
 - **A deprecated call in a test.** `datetime.utcfromtimestamp` raised a deprecation warning. Replaced with a timezone-aware version.
 - **A missing column on the webhook audit table.** The first version of the endpoint did not store the raw request body, which the table requires. Five tests failed at once, which is how it was found.
 - **A wrong guess about speed.** The webhook replay looked stuck on Windows. It was not the server: `localhost` resolved to IPv6 first and every request waited for it to fail. Using `127.0.0.1` took 100 events to about 2 seconds, where 20 events had been taking around a minute.
+- **A real security bug in the webhook endpoint.** A rejected request (bad signature) was stored under its event ID, and later requests with the same ID were treated as duplicates. Anyone could send an unsigned request with a chosen event ID and make the endpoint ignore the genuine event that arrived afterwards. I found it on the live service: the emitter got `200` for 51 events but the stats showed nothing applied, because my own earlier attempts with a wrong secret had reserved those IDs. The fix is that a rejected attempt no longer blocks the genuine event, and a test now reproduces the attack. Breaking the fix makes that test fail.
+- **Tests that read my real `.env`.** The alert tests passed on a clean machine and failed on mine, because my real `NTFY_TOPIC` leaked in and caused an extra call. Fixed with a fixture that clears alert settings for every test.
+- **Stray spaces in secrets.** A key pasted after `KEY= value` kept its space and the signature check failed with `401` for a long time. Settings are now trimmed, and the stats endpoint reports the length (never the value) of the webhook secret, which is what finally exposed the mismatch.
+- **Masked values.** Copying a secret from the hosting dashboard copies the masked dots, not the value. I now generate secrets locally, put them in `.env` and paste them into the host, so there is always a local copy to compare with.
+- **Database in the wrong region.** The database was in Singapore and the web service in Oregon, so every statement paid a round trip across the Pacific and a month upload took several minutes. Recreating the database in the same region brought it down to seconds.
+- **A shared outgoing address.** ntfy.sh answers `429` to the hosted service because other apps share its address. The alert code reports the failure and continues, which is the behaviour I wanted, but the live alert does not currently arrive. See section 7.
 - **Underestimating the task.** The track looked easy at first. It is not: the depth is in the hidden exception types and in being correct on a different month, which is why the rules are tested one at a time on small scenarios.
 
-I do not treat any output as correct because it ran. The test suite pins the exact count and amount of every issue type on the real data, and four rules were broken on purpose to confirm the tests notice.
+I do not treat any output as correct because it ran. The test suite (115 tests) pins the exact count and amount of every issue type on the real data. Rules were broken on purpose to confirm the tests notice: the settlement window, the COD window, the duplicate check, the refund check, the alert rule and the argument checks in Ask the Ledger.
 
-## 6. What is fragile or unfinished
+## 7. What is fragile or unfinished
 
+- **Live alerts.** ntfy works from a local machine but is rate limited from the hosted tier (`HTTP 429`). Telegram is implemented and tested but I could not finish setting up the bot, so it is not configured in the live deployment. The honest fix is an ntfy access token or a different channel.
 - **The business windows are constants.** Real settlement and courier terms differ per gateway and courier. A real system would store them as settings.
 - **Matching is by IDs and amounts.** If a gateway reused a payment ID or changed its file format, ingestion would report an unrecognised file rather than guess.
 - **Webhook state is global across months.** A payment ID is unique, so this is correct, but it means one month's replay can change what another month's reconciliation sees.
+- **Webhook replay on a loaded month is mostly `stale`.** The feed is loaded with the month, so a replay finds newer-or-equal state already there and changes nothing. That is the intended rule, but it means the replay shows idempotency rather than new data.
 - **No login.** Reading is open, and changing data can be protected with an `ADMIN_TOKEN`. A real deployment would use proper accounts.
+- **Ask the Ledger has no memory** of earlier questions and covers 9 kinds of question. Anything else is refused.
 - **The free hosting tier sleeps.** The first request after idle time is slow.
 - **The phone layout of the exception list is cramped.** It is usable but built for desktop.
 
-## 7. Cost
+## 8. Cost
 
-Every service used is on a free tier. No money was spent.
+Every service used is on a free tier: Render, Neon, ntfy.sh and Groq. No money was spent.
 
-## 8. Output files
+## 9. Output files
 
 | File | What it is |
 |---|---|
 | [`output/exceptions.csv`](output/exceptions.csv) | The 50 exceptions for November 2026, columns `issue_type,order_id,payment_id,amount,explanation` |
-| [`README.md`](README.md) | How to run it, the rules, the API |
-| `tests/` | Automated tests, including the real November data |
+| [`README.md`](README.md) | How to run it, how reviewers can try it, the rules, the API |
+| `tests/` | 115 automated tests, including the real November data |
 
-## 9. AI tools used
+## 10. AI tools used
 
-Claude (Anthropic) for design discussion, writing code and tests, and reviewing results. I ran every command myself, read the outputs, and verified the numbers against the data.
+- **Claude (Anthropic)** for design discussion, writing code and tests, and reviewing results. I ran every command myself, read the outputs, and verified the numbers against the data.
+- **Groq, `openai/gpt-oss-120b`** at runtime, only inside Ask the Ledger, to choose which fixed check answers a question. It never computes or sees an amount.
