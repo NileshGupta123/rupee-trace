@@ -89,6 +89,13 @@ dialog::backdrop { background: rgba(0,0,0,.45); }
 .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin: 10px 0; }
 .err { color: var(--bad); font-size: 14px; }
 .foot { color: var(--muted); font-size: 12.5px; margin-top: 24px; }
+.ask { display: flex; gap: 8px; flex-wrap: wrap; }
+.ask input[type=text] { flex: 1 1 280px; }
+.chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0 0; }
+.chip { font-size: 13px; padding: 4px 12px; border-radius: 999px; background: transparent; }
+.chip:hover { border-color: var(--accent); }
+.answer { margin-top: 14px; padding: 14px; border: 1px solid var(--line); border-left: 4px solid var(--accent); border-radius: 10px; white-space: pre-wrap; }
+.how { margin-top: 8px; color: var(--muted); font-size: 12.5px; }
 .sr { position: absolute; left: -9999px; }
 @media (max-width: 640px) { .tile .value { font-size: 19px; } th:nth-child(4), td:nth-child(4) { min-width: 220px; } }
 </style>
@@ -133,7 +140,7 @@ const rs = (p) => "\u20B9" + inr(p);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const nice = (t) => t.toLowerCase().replace(/_/g, " ").replace(/^./, (c) => c.toUpperCase()).replace(/\bcod\b/gi, "COD");
 
-const state = { period: "", summary: null, exceptions: [], channel: "total", type: "", priority: "", q: "" };
+const state = { period: "", summary: null, exceptions: [], channel: "total", type: "", priority: "", q: "", askText: "", ask: null };
 
 async function api(path, options) {
   const res = await fetch(path, options);
@@ -262,6 +269,12 @@ function render() {
     <div class="card"><h2>Where the money is \u2014 ${esc(s.period)}</h2>
       <p class="sub">Data reaches ${esc(s.data_reaches)}. Received means a gateway settlement line and a matching bank credit, not a webhook.</p>
       <div class="tabs" role="group" aria-label="Channel">${tabs}</div>${tiles}${bar}</div>
+    <div class="card"><h2>Ask the Ledger</h2>
+      <p class="sub">Ask in plain English. A language model only picks which check to run. Every number is computed by fixed code from the reconciliation, never by the model.</p>
+      <div class="ask"><input type="text" id="askQ" maxlength="300" placeholder="Why is order PG102851 flagged?" aria-label="Your question" value="${esc(state.askText)}">
+        <button class="primary" id="askGo">Ask</button></div>
+      <div class="chips">${["What is the biggest exception?", "Why is order PG102851 flagged?", "How much is still in transit?", "How many failed refunds are there?", "Do the totals tie out?"].map((q) => `<button class="chip" data-q="${esc(q)}">${esc(q)}</button>`).join("")}</div>
+      <div id="askOut"></div></div>
     <div class="cols">
       <div class="card"><h2>Exceptions by type</h2>
         <p class="sub">Click a row to filter the list below.</p>
@@ -286,6 +299,39 @@ function render() {
       <div class="card"><h2>Notes on this month</h2>${notes || '<p class="note">No notes.</p>'}</div>
     </div>`;
   renderList();
+  renderAsk();
+}
+
+function renderAsk() {
+  const out = $("#askOut");
+  if (!out) return;
+  const a = state.ask;
+  if (!a) { out.innerHTML = ""; return; }
+  if (a.loading) { out.innerHTML = '<div class="answer">Thinking\u2026</div>'; return; }
+  if (a.error) { out.innerHTML = `<div class="answer err">${esc(a.error)}</div>`; return; }
+  const r = a.res;
+  const how = r.tool
+    ? `Check run: <code>${esc(r.tool)}(${esc(JSON.stringify(r.arguments))})</code> \u00b7 chosen by ${r.source === "model" ? "the language model" : "a keyword rule (model unavailable)"} \u00b7 numbers computed by code`
+    : `No check was run \u00b7 ${r.source === "model" ? "the language model" : "keyword rules"} found no matching question type`;
+  out.innerHTML = `<div class="answer">${esc(r.answer)}</div><div class="how">${how}</div>`;
+}
+
+async function askQuestion(q) {
+  q = q.trim();
+  if (q.length < 3) return;
+  state.askText = q;
+  $("#askQ").value = q;
+  state.ask = { loading: true };
+  renderAsk();
+  try {
+    const res = await api(`/api/periods/${state.period}/ask`, {
+      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ question: q }),
+    });
+    state.ask = { res: await res.json() };
+  } catch (e) {
+    state.ask = { error: e.message };
+  }
+  renderAsk();
 }
 
 function renderList() {
@@ -309,13 +355,18 @@ document.addEventListener("click", (ev) => {
   if (ch) { state.channel = ch.dataset.channel; render(); return; }
   const row = ev.target.closest("tr[data-type]");
   if (row) { state.type = state.type === row.dataset.type ? "" : row.dataset.type; render(); return; }
-  if (ev.target.id === "clear") { state.type = ""; state.priority = ""; state.q = ""; render(); }
+  if (ev.target.id === "clear") { state.type = ""; state.priority = ""; state.q = ""; render(); return; }
+  if (ev.target.id === "askGo") { askQuestion($("#askQ").value); return; }
+  const chip = ev.target.closest("[data-q]");
+  if (chip) askQuestion(chip.dataset.q);
 });
 document.addEventListener("keydown", (ev) => {
   if (ev.key === "Enter" && ev.target.matches("tr[data-type]")) ev.target.click();
+  if (ev.key === "Enter" && ev.target.id === "askQ") askQuestion(ev.target.value);
 });
 document.addEventListener("input", (ev) => {
   if (ev.target.id === "q") { state.q = ev.target.value; renderList(); }
+  if (ev.target.id === "askQ") state.askText = ev.target.value;
 });
 document.addEventListener("change", (ev) => {
   if (ev.target.id === "fPriority") { state.priority = ev.target.value; render(); }

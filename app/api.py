@@ -9,13 +9,17 @@ import tempfile
 from pathlib import Path
 from typing import Optional
 
+from collections import deque
+from time import monotonic
+
 from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
 from fastapi.responses import Response
+from pydantic import BaseModel, Field
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app import models as m
-from app import alerts
+from app import alerts, ledger
 from app.db import get_session
 from app.ingest import IngestError, load_file
 from app.reconcile import CSV_COLUMNS, PRIORITY_RANK, reconcile, rupees_text, save_issues
@@ -241,3 +245,37 @@ def export_exceptions(period: str, session: Session = Depends(get_session)):
         media_type="text/csv",
         headers={"Content-Disposition": f'attachment; filename="exceptions_{period}.csv"'},
     )
+
+
+# ----------------------------------------------------------------------------
+# Ask the Ledger
+# ----------------------------------------------------------------------------
+
+ASK_LIMIT_PER_MINUTE = 30
+_ask_times: deque = deque()
+
+
+class AskBody(BaseModel):
+    question: str = Field(min_length=3, max_length=300)
+
+
+def _ask_allowed() -> bool:
+    """A small global limit so the public endpoint cannot burn the model quota."""
+    now = monotonic()
+    while _ask_times and now - _ask_times[0] > 60:
+        _ask_times.popleft()
+    if len(_ask_times) >= ASK_LIMIT_PER_MINUTE:
+        return False
+    _ask_times.append(now)
+    return True
+
+
+@router.post("/periods/{period}/ask")
+def ask_the_ledger(period: str, body: AskBody, session: Session = Depends(get_session)):
+    """Answer a plain English question. The model only picks a function, code computes the numbers."""
+    check_period(period)
+    if not _has_orders(session, period):
+        raise HTTPException(status_code=404, detail=f"No orders loaded for {period}.")
+    if not _ask_allowed():
+        raise HTTPException(status_code=429, detail="Too many questions. Try again in a minute.")
+    return ledger.ask(session, period, body.question)
