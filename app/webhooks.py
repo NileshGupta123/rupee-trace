@@ -91,11 +91,16 @@ async def receive_payment_webhook(
             session.commit()
         raise HTTPException(status_code=400, detail=f"Bad event: {error}")
 
-    already = session.execute(
-        select(m.WebhookEvent.id).where(m.WebhookEvent.event_id == event_id[:64])
-    ).first()
-    if already:
+    existing = session.execute(
+        select(m.WebhookEvent).where(m.WebhookEvent.event_id == event_id[:64])
+    ).scalar_one_or_none()
+    if existing is not None and existing.outcome != "rejected":
         return {"status": "duplicate", "event_id": event_id}
+    if existing is not None:
+        # An earlier request with this id failed verification or was malformed. That attempt
+        # must not block the genuine event, or anyone could poison event ids with forgeries.
+        session.delete(existing)
+        session.flush()
 
     outcome = apply_event(session, parsed)
     if not _log_event(session, event_id, outcome, True, body, parsed):

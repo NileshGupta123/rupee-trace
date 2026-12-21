@@ -77,6 +77,19 @@ def test_forged_signature_is_rejected_and_changes_nothing(env):
         assert logged.outcome == "rejected" and logged.signature_valid is False
 
 
+def test_forged_request_cannot_block_the_genuine_event_with_the_same_id(env):
+    client, factory = env
+    assert post(client, event("evt_poison_01"), secret="wrong").status_code == 401
+    genuine = post(client, event("evt_poison_01"))
+    assert genuine.status_code == 200 and genuine.json()["status"] == "applied"
+    with factory() as session:
+        row = session.execute(select(m.WebhookEvent)).scalar_one()
+        assert row.outcome == "applied" and row.signature_valid is True
+        assert session.execute(select(m.WebhookPaymentState)).scalar_one().state == "captured"
+    # The genuine event is now stored, so a repeat is a normal duplicate.
+    assert post(client, event("evt_poison_01")).json()["status"] == "duplicate"
+
+
 def test_missing_signature_is_rejected(env):
     client, _ = env
     response = client.post("/webhooks/payments", content=b"{}", headers={"X-Event-Id": "evt_x"})
